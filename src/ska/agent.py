@@ -6,6 +6,7 @@ from langgraph.graph import END, StateGraph
 
 from ska.constants import NOT_FOUND_MESSAGE
 from ska.retrieval import search_knowledge_impl
+from ska.safety import strip_prompt_injection
 from ska.settings import get_settings
 
 # Minimum top-hit score for retrieval to count as "relevant". Applied to every team;
@@ -51,7 +52,7 @@ def _retrieve_node(state: AgentState) -> AgentState:
     ctx = [
         {
             "citation": f"{h.chunk.title}, {h.chunk.heading_path}",
-            "text": h.chunk.text,
+            "text": strip_prompt_injection(h.chunk.text),
             "score": h.score,
         }
         for h in hits

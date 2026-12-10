@@ -22,6 +22,16 @@ def test_missing_key():
     assert exc.value.status_code == 401
 
 
+def test_revoked_key_is_rejected(monkeypatch):
+    from ska.settings import get_settings
+
+    settings = get_settings()
+    monkeypatch.setattr(settings, "revoked_api_keys", "revoked_demo_key")
+    with pytest.raises(AuthError) as exc:
+        lookup_team("revoked_demo_key")
+    assert exc.value.status_code == 401
+
+
 def test_finance_cannot_fetch_hr_section():
     r = get_document_section("finance_key", "hr-salary-bands", "band-structure")
     assert r["status"] == "not_found"

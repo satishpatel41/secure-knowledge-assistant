@@ -46,6 +46,6 @@ flowchart LR
 ## Security
 
 - Team is derived from `X-API-Key` only (`hr_key`, `finance_key`, `general_key`). The demo UI stores the selected key in browser **sessionStorage** only; production should use proper auth.
-- Restricted and missing sections return the same `NOT_FOUND_MESSAGE`.
+- Restricted and missing sections return the same reply: `I don't know`.
 - Superseded `hr_leave_policy_v1.md` is excluded at ingest (`status: superseded`).
 - `test_questions_all.md` is never indexed.

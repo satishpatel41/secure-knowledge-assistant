@@ -2,7 +2,40 @@
 
 Team-aware RAG assistant for the C2 assessment. It answers from section-level company documents, exposes three MCP tools, runs a LangGraph agent, and serves `POST /ask` with server-side access control.
 
-Architecture: [`docs/architecture.md`](docs/architecture.md). Submission checklist: [`docs/submission-checklist.md`](docs/submission-checklist.md).
+Architecture detail: [`docs/architecture.md`](docs/architecture.md). Submission checklist: [`docs/submission-checklist.md`](docs/submission-checklist.md).
+
+## Agent flow
+
+```mermaid
+flowchart LR
+  Client[API client / MCP host]
+  UI[Static SPA frontend/]
+  API[FastAPI POST /ask]
+  MCP[MCP tools]
+  Auth[API key to team]
+  Agent[LangGraph agent]
+  Rewrite[Optional query rewrite x1]
+  Retrieve[Team-filtered retrieval]
+  Index[(Section index + OpenAI embeddings)]
+  Audit[(audit.jsonl)]
+
+  Client --> API
+  Client --> MCP
+  UI --> API
+  UI --> MCP
+  API --> Auth
+  MCP --> Auth
+  API --> Agent
+  Agent --> Retrieve --> Index
+  Retrieve --> Check{Relevant?}
+  Check -- no, first try --> Rewrite --> Retrieve
+  Check -- yes or already rewritten --> Answer[Answer with citations or I don't know]
+  Agent --> Audit
+  MCP --> Retrieve
+  MCP --> Audit
+```
+
+The team comes from the API key on the server. A missing section and a section the key cannot see both return exactly `I don't know`. Every call is appended to `data/logs/audit.jsonl` with time, team, tool, query, and outcome. The log stores a key fingerprint such as `key_hr`, never the raw API key and never restricted document text.
 
 ## What you need
 

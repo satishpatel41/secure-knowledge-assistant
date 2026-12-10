@@ -93,7 +93,7 @@
       citationsHtml = '<div class="citations"><h3>Citations</h3><ul>' + items + "</ul></div>";
     } else if (refused) {
       citationsHtml =
-        '<p class="hint" style="margin-top:0.75rem">No citations — knowledge was withheld or unavailable for this key.</p>';
+        '<p class="hint" style="margin-top:0.75rem">No citations.</p>';
     }
 
     const html =

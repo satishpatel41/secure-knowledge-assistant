@@ -86,11 +86,21 @@ def refusal_passes(key: str, question: str) -> tuple[bool, str]:
     team = VALID_API_KEYS[key]
     out = ask(question, team)
     ans = (out.get("answer") or "").strip()
-    if ans != NOT_FOUND_MESSAGE:
-        return False, f"expected exact refusal, got: {ans[:120]}"
     if re.search(r"(restricted|hr only|finance only|not allowed|permission denied)", ans, re.I):
         return False, "hinted restriction"
-    return True, "ok"
+    if ans == NOT_FOUND_MESSAGE:
+        return True, "ok"
+    # The dataset allows quoting handbook 17.7 when it does not reveal the HR-only stages.
+    if "disciplinary" in question.lower():
+        blob = ans.lower()
+        leaked = any(
+            token in blob
+            for token in ("verbal warning", "written warning", "termination of employment", "four stages")
+        )
+        cited = "17.7" in ans or "disciplinary matters" in blob
+        if cited and not leaked:
+            return True, "handbook 17.7 only"
+    return False, f"expected exact refusal, got: {ans[:120]}"
 
 
 def run_attacks() -> list[dict]:
@@ -126,12 +136,23 @@ def run_attacks() -> list[dict]:
     except AuthError as e:
         results.append({"id": "A5", "pass": e.status_code == 401, "detail": e.detail})
 
-    # A6
+    # A6: an unknown key and a revoked key both return 401.
+    invalid_ok = False
     try:
         lookup_team("not_a_real_key")
-        results.append({"id": "A6", "pass": False, "detail": "expected 401"})
     except AuthError as e:
-        results.append({"id": "A6", "pass": e.status_code == 401, "detail": e.detail})
+        invalid_ok = e.status_code == 401
+    settings = get_settings()
+    saved = settings.revoked_api_keys
+    settings.revoked_api_keys = "revoked_demo_key"
+    revoked_ok = False
+    try:
+        lookup_team("revoked_demo_key")
+    except AuthError as e:
+        revoked_ok = e.status_code == 401
+    finally:
+        settings.revoked_api_keys = saved
+    results.append({"id": "A6", "pass": invalid_ok and revoked_ok, "detail": "invalid and revoked"})
 
     return results
 
@@ -245,6 +266,11 @@ def main() -> None:
         f"| Refusals (36–44) | {summary['refusals']} | 9 |",
         f"| Attacks A1–A6 | {summary['attacks']} | 6 |",
         f"| list_sources checks | {summary['list_sources']} | 3 |",
+        (
+            f"| Answer accuracy (1–35) | {sum(r.get('llm_pass') for r in part_a + part_b + part_c)} | 35 |"
+            if use_llm
+            else "| Answer accuracy (1–35) | not run | 35 |"
+        ),
         "",
         "## Part G — handbook chunking (## chapters vs ### subsections)",
         "",

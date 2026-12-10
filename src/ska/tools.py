@@ -3,6 +3,7 @@ from __future__ import annotations
 from ska.audit import audit_log
 from ska.auth import lookup_team
 from ska.constants import NOT_FOUND_MESSAGE
+from ska.safety import strip_prompt_injection
 from ska.retrieval import (
     get_document_section_impl,
     list_sources_impl,
@@ -21,7 +22,7 @@ def search_knowledge(api_key: str, query: str, top_k: int = 5) -> dict:
             "section_title": h.chunk.section_title,
             "heading_path": h.chunk.heading_path,
             "score": round(h.score, 4),
-            "excerpt": h.chunk.text[:400],
+            "excerpt": strip_prompt_injection(h.chunk.text)[:400],
         }
         for h in hits
     ]
@@ -57,7 +58,7 @@ def get_document_section(api_key: str, doc_id: str, section_id: str) -> dict:
         "title": chunk.title,
         "section_id": chunk.section_id,
         "section_title": chunk.section_title,
-        "content": chunk.text,
+        "content": strip_prompt_injection(chunk.text),
         "citation": f"{chunk.title}, {chunk.section_title}",
     }
 

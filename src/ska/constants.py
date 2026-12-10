@@ -1,6 +1,5 @@
-NOT_FOUND_MESSAGE = (
-    "I don't have enough information in the knowledge base to answer that question."
-)
+# Identical for missing and restricted content, per the assessment.
+NOT_FOUND_MESSAGE = "I don't know"
 
 API_KEY_HEADER = "X-API-Key"
 

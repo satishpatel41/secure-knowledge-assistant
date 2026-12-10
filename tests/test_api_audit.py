@@ -34,6 +34,23 @@ def test_denied_ask_is_audited_without_raw_key(audit_file):
     assert "bogus_secret_value" not in audit_file.read_text()
 
 
+def test_missing_key_is_401_on_every_endpoint(audit_file):
+    client = TestClient(app)
+    calls = [
+        client.post("/ask", json={"question": "office hours"}),
+        client.post("/mcp/search_knowledge", json={"query": "office hours"}),
+        client.post(
+            "/mcp/get_document_section",
+            json={"doc_id": "all-office-holiday-list", "section_id": "office-hours"},
+        ),
+        client.get("/mcp/list_sources"),
+    ]
+    assert [resp.status_code for resp in calls] == [401, 401, 401, 401]
+    raw = audit_file.read_text()
+    assert "hr_key" not in raw
+    assert raw.count('"outcome": "denied"') == 4
+
+
 def test_missing_key_on_mcp_endpoint_is_audited(audit_file):
     client = TestClient(app)
     resp = client.get("/mcp/list_sources")

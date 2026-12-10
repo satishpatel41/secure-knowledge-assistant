@@ -1,0 +1,14 @@
+# Secrets must come in at runtime via env_file, never baked into the image
+.env
+
+# Local-only artifacts
+.venv/
+.git/
+.pytest_cache/
+__pycache__/
+*.pyc
+
+# Runtime data and the answer key must not ship in the image
+data/logs/
+data/eval/
+data/index/

@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Secure Knowledge Assistant</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="brand">
+      <h1>Secure Knowledge Assistant</h1>
+      <p class="tagline">C2 demo — team access via API key only</p>
+    </div>
+    <div class="key-bar">
+      <label for="api-key-select">Demo API key</label>
+      <select id="api-key-select" aria-describedby="key-hint">
+        <option value="hr_key">HR (hr_key)</option>
+        <option value="finance_key">Finance (finance_key)</option>
+        <option value="general_key" selected>General (general_key)</option>
+      </select>
+      <p id="key-hint" class="hint">Key is stored in sessionStorage for this tab only. Never paste real production credentials.</p>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="Main views">
+    <button type="button" role="tab" id="tab-chat" aria-selected="true" aria-controls="panel-chat" data-panel="panel-chat">Ask</button>
+    <button type="button" role="tab" id="tab-sources" aria-selected="false" aria-controls="panel-sources" data-panel="panel-sources">Sources</button>
+  </nav>
+
+  <main id="main">
+    <section id="panel-chat" role="tabpanel" aria-labelledby="tab-chat" class="panel active">
+      <div id="chat-log" class="chat-log" aria-live="polite" aria-relevant="additions"></div>
+      <form id="ask-form" class="ask-form">
+        <label for="question-input">Your question</label>
+        <div class="ask-row">
+          <textarea
+            id="question-input"
+            name="question"
+            rows="2"
+            maxlength="2000"
+            required
+            placeholder="e.g. How many days of annual leave do employees get?"
+            autocomplete="off"
+          ></textarea>
+          <button type="submit" id="submit-btn">Send</button>
+        </div>
+        <p class="hint">Team scope comes from the API key header only — do not embed team names in your question.</p>
+      </form>
+    </section>
+
+    <section id="panel-sources" role="tabpanel" aria-labelledby="tab-sources" class="panel" hidden>
+      <div class="sources-toolbar">
+        <button type="button" id="refresh-sources" class="secondary">Refresh catalog</button>
+        <span id="sources-status" class="status-text" role="status"></span>
+      </div>
+      <div id="sources-list" class="sources-list"></div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>Demo UI for submission recording. Production would use proper identity and auth — not shared test keys.</p>
+  </footer>
+  <script src="/app.js" defer></script>
+</body>
+</html>

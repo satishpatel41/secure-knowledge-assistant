@@ -1,0 +1,17 @@
+# Secrets: never commit real keys
+.env
+
+# Local environment
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.DS_Store
+
+# Runtime data (rebuilt by scripts/ingest.py and the running API)
+data/index/
+data/logs/
+
+# Assessment answer key: never indexed and not published
+data/eval/test_questions_all.md
+data/eval/eval_fixtures.py

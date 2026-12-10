@@ -1,0 +1,27 @@
+---
+description: Never index or publish the assessment answer key
+globs: data/**,scripts/**/*.py,src/ska/ingestion.py
+alwaysApply: false
+---
+
+# Knowledge index
+
+Index `data/sample_docs/` only. `src/ska/ingestion.py` skips `EXCLUDE_FROM_INDEX` (`test_questions_all.md`) and any name starting with `test_questions`.
+
+Keep these local and git-ignored:
+
+- `data/eval/test_questions_all.md`
+- `data/eval/eval_fixtures.py`
+- `data/index/` and `data/logs/` (rebuilt by `scripts/ingest.py` and the API)
+
+`scripts/evaluate.py` and `scripts/collect_live_evidence.py` import `eval_fixtures` from `data/eval/`. Do not move that module back under `scripts/`.
+
+Skip documents whose metadata status contains `superseded` (leave policy v1).
+
+```text
+# Bad
+data/sample_docs/test_questions_all.md
+
+# Good
+data/eval/test_questions_all.md   # git-ignored, never ingested
+```

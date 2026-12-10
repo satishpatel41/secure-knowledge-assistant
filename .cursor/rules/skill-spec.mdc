@@ -1,0 +1,33 @@
+---
+description: Required SKILL.md structure for project skills
+globs: .cursor/skills/**/SKILL.md
+alwaysApply: false
+---
+
+# SKILL.md spec
+
+Project skills live in `.cursor/skills/<skill-name>/SKILL.md`. Do not add skills under `~/.cursor/skills-cursor/`.
+
+Required frontmatter:
+
+```yaml
+---
+name: lowercase-hyphens-max-64
+description: Third person. What the skill does and when to use it, including trigger terms. Max 1024 characters.
+---
+```
+
+- `name`: lowercase letters, numbers, hyphens only, max 64 characters.
+- `description`: non-empty, third person, states what and when.
+- Set `disable-model-invocation: true` only when the skill must be named explicitly. Omit it when the agent should apply the skill from context.
+- Body under 500 lines. Put detail in a sibling `reference.md` linked once from `SKILL.md`.
+- Use forward-slash paths. No personal paths, emails, or secrets.
+- One term per concept (for example always "API key", always "section").
+
+```markdown
+# Bad
+description: I help you with the assistant
+
+# Good
+description: Score C2 questions with scripts/evaluate.py. Use when the user asks to run the evaluation or regenerate docs/evaluation-report.md.
+```

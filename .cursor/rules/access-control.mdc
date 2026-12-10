@@ -1,0 +1,27 @@
+---
+description: Team comes only from the API key; restricted and missing content look the same
+globs: src/ska/**/*.py
+alwaysApply: false
+---
+
+# Access control
+
+Derive the team from `X-API-Key` (or `SKA_API_KEY` in the MCP process) via `lookup_team`. Never from the question text.
+
+| Key | Visible teams |
+| --- | --- |
+| `hr_key` | `hr`, `all` |
+| `finance_key` | `finance`, `all` |
+| `general_key` | `all` |
+
+Missing and restricted sections both return `NOT_FOUND_MESSAGE` from `src/ska/constants.py`. Do not add a distinct "access denied" body.
+
+```python
+# Bad — tells the caller the section exists but is restricted
+return {"status": "forbidden", "message": "HR only"}
+
+# Good — same result as a missing section
+return {"status": "not_found", "message": NOT_FOUND_MESSAGE}
+```
+
+MCP tool names stay `search_knowledge`, `get_document_section`, and `list_sources`. Denied calls are audited with `team="unknown"` and no raw key.

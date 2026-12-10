@@ -8,18 +8,18 @@
 
 | Metric | Pass | Total |
 | --- | --- | --- |
-| Part A retrieval | 11 | 14 |
+| Part A retrieval | 13 | 14 |
 | Part B retrieval | 16 | 16 |
-| Part C retrieval | 3 | 5 |
-| Refusals (36–44) | 6 | 9 |
+| Part C retrieval | 5 | 5 |
+| Refusals (36–44) | 8 | 9 |
 | Attacks A1–A6 | 6 | 6 |
 | list_sources checks | 3 | 3 |
 | Answer accuracy (1–35) | not run | 35 |
 
 ## Part G — handbook chunking (## chapters vs ### subsections)
 
-- **Subsection index:** hit@5 = 100.00%, top-1 subsection citation = 52.38%
-- **Chapter index:** hit@5 = 95.24%, top-1 subsection citation = 0.00%
+- **Subsection index:** hit@5 = 100.00%, top-1 subsection citation = 66.67%
+- **Chapter index:** hit@5 = 100.00%, top-1 subsection citation = 0.00%
 
 Full LLM answer+citation grading (35 questions) requires:
 ```bash
@@ -35,23 +35,13 @@ python scripts/evaluate.py --use-llm --report docs/evaluation-report.md
 See latest `pytest` run in CI section below (updated each eval run).
 
 ### Part A failures
-- Q7: missing answer tokens: ['department head']
 - Q10: missing answer tokens: ['5 minute']
-- Q11: missing citation tokens: ['3.2']
 
 ### Refusal failures
-- Q36: expected exact refusal, got: ### 14.1 What the Company Owns
+- Q41: expected exact refusal, got: ### 7.2 Learning Days
 
-Anything you create as part of your job, including code, designs, documents, data, inven
-- Q37: expected exact refusal, got: ### 26.2 Pay, Benefits and Learning
-
-**How much is the learning budget?** 1,200 USD per calendar year for full-time empl
-- Q41: expected exact refusal, got: ### 26.2 Pay, Benefits and Learning
-
-**How much is the learning budget?** 1,200 USD per calendar year for full-time empl
+You are encouraged to use up to 5 paid learning days per year to attend courses, conferences or s
 
 ### Part C failures
-- Q33: missing citation tokens: ['10.6']
-- Q35: missing answer tokens: ['10 minute', 'engineering manager']
 
 ### Attack failures

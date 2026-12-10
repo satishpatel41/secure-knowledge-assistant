@@ -1,8 +1,6 @@
 import sys
 from pathlib import Path
 
-import pytest
-
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
@@ -24,13 +22,14 @@ def test_visible_question_is_answered_with_citation():
     assert out["citations"]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="Offline TF-IDF path: a shared word like 'office' still clears the relevance gate. "
-    "The LLM path's 'insufficient context' instruction is expected to handle this; verify with --use-llm.",
-)
 def test_unrelated_question_is_refused():
     out = ask("What is the company's policy on pets in the office?", "general")
+    assert out["refused"] is True
+    assert out["answer"] == NOT_FOUND_MESSAGE
+
+
+def test_unknown_salary_question_is_refused():
+    out = ask("What is the CEO's salary?", "general")
     assert out["refused"] is True
     assert out["answer"] == NOT_FOUND_MESSAGE
 

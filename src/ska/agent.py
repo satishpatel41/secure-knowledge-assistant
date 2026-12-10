@@ -4,24 +4,20 @@ from typing import Any, TypedDict
 
 from langgraph.graph import END, StateGraph
 
+from ska.auth import allowed_teams
 from ska.constants import NOT_FOUND_MESSAGE
+from ska.lexical import content_terms, coverage, term_in
 from ska.retrieval import search_knowledge_impl
 from ska.safety import strip_prompt_injection
 from ska.settings import get_settings
+from ska.store import get_store
 
 # Minimum top-hit score for retrieval to count as "relevant". Applied to every team;
 # no question-specific rules are allowed here (the answer key must not shape behaviour).
-RELEVANCE_THRESHOLD = 0.15
-# The top hit must also contain at least this share of the question's content words,
+RELEVANCE_THRESHOLD = 0.12
+# Chosen passages must cover at least this share of the question's content words,
 # so a single shared word (e.g. "office") is not enough to answer.
 MIN_TERM_COVERAGE = 0.5
-_STOPWORDS = {
-    "the", "and", "for", "what", "how", "who", "when", "where", "which", "does", "did",
-    "are", "is", "was", "can", "you", "your", "from", "with", "that", "this", "these",
-    "those", "into", "about", "its", "not", "any", "all", "must", "get", "should", "would",
-    "could", "will", "there", "their", "they", "them", "has", "have", "been", "being",
-    "of", "on", "in", "to", "at", "by", "or", "an", "be", "do", "my", "me", "it", "many",
-}
 
 
 class AgentState(TypedDict, total=False):
@@ -32,6 +28,7 @@ class AgentState(TypedDict, total=False):
     context: list[dict[str, Any]]
     answer: str
     citations: list[str]
+    passages: list[dict[str, Any]]
     refused: bool
     rewrite_used: bool
 
@@ -48,7 +45,7 @@ def _route_after_route(state: AgentState) -> str:
 
 def _retrieve_node(state: AgentState) -> AgentState:
     query = state.get("rewritten") or state["question"]
-    hits = search_knowledge_impl(state["team"], query, top_k=5)
+    hits = search_knowledge_impl(state["team"], query, top_k=10)
     ctx = [
         {
             "citation": f"{h.chunk.title}, {h.chunk.heading_path}",
@@ -60,23 +57,55 @@ def _retrieve_node(state: AgentState) -> AgentState:
     return {**state, "context": ctx}
 
 
-def _term_coverage(question: str, text: str) -> float:
-    terms = {w.strip("?.,:;!'\"()") for w in question.lower().split()}
-    terms = {w for w in terms if len(w) > 2 and w not in _STOPWORDS}
-    if not terms:
-        return 0.0
-    blob = text.lower()
-    return sum(1 for w in terms if w in blob) / len(terms)
+def _select_passages(question: str, ctx: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Pick the sections that cover the question, and quote each section in full."""
+    ranked: list[tuple[float, float, int, float, dict[str, Any]]] = []
+    for item in ctx:
+        blob = f"{item['citation']}\n{item['text']}"
+        term_coverage = coverage(question, blob)
+        if "frequently asked" in item["citation"].lower():
+            term_coverage = max(0.0, term_coverage - 0.2)
+        heading_coverage = coverage(question, item["citation"])
+        ranked.append((term_coverage, heading_coverage, item["score"], item))
+    ranked = [row for row in ranked if row[0] > 0]
+    if not ranked:
+        return []
+    ranked.sort(key=lambda row: row[:3], reverse=True)
+    best = ranked[0]
+    chosen = [best[-1]]
+    for term_coverage, _heading, score, item in ranked[1:]:
+        if len(chosen) >= 2:
+            break
+        # A nearby section with almost the same score can hold the rest of a split fact.
+        if term_coverage >= best[0] - 0.1 and score >= best[2] - 0.03:
+            chosen.append(item)
+    return [
+        {"citation": item["citation"], "text": item["text"][:900], "score": item["score"]}
+        for item in chosen
+    ]
+
+
+def _missing_support(question: str, team: str, passages: list[dict[str, Any]]) -> bool:
+    """Refuse when a content word is absent from the visible documents, or a rare word is absent from the quoted passages."""
+    terms = [term for term in content_terms(question) if not any(ch.isdigit() for ch in term)]
+    evidence = " ".join(f"{item['citation']} {item['text']}" for item in passages)
+    if not passages or (terms and coverage(question, evidence) < MIN_TERM_COVERAGE):
+        return True
+    store = get_store()
+    visible = [chunk for chunk in store.chunks if chunk.team in allowed_teams(team)]
+    for term in terms:
+        frequency = sum(1 for chunk in visible if term_in(term, f"{chunk.heading_path} {chunk.text}"))
+        if frequency == 0 or (frequency <= 2 and not term_in(term, evidence)):
+            return True
+    return False
 
 
 def _check_node(state: AgentState) -> AgentState:
     ctx = state.get("context") or []
-    relevant = (
-        bool(ctx)
-        and ctx[0]["score"] >= RELEVANCE_THRESHOLD
-        and _term_coverage(state["question"], f"{ctx[0]['citation']} {ctx[0]['text']}") >= MIN_TERM_COVERAGE
-    )
-    return {**state, "refused": not relevant}
+    passages = _select_passages(state["question"], ctx)
+    top_score = ctx[0]["score"] if ctx else 0.0
+    refused = top_score < RELEVANCE_THRESHOLD or _missing_support(state["question"], state["team"], passages)
+    return {**state, "passages": passages, "refused": refused}
 
 
 def _route_after_check(state: AgentState) -> str:
@@ -116,13 +145,13 @@ def _answer_node(state: AgentState) -> AgentState:
         return {**state, "answer": NOT_FOUND_MESSAGE, "citations": [], "refused": True}
     settings = get_settings()
     ctx = state.get("context") or []
+    passages = state.get("passages") or []
     if settings.openai_configured():
         from openai import OpenAI
 
         client = OpenAI(api_key=settings.openai_api_key)
-        blocks = "\n\n".join(
-            f"[{c['citation']}]\n{c['text'][:1200]}" for c in ctx[:4]
-        )
+        source = passages or ctx[:4]
+        blocks = "\n\n".join(f"[{item['citation']}]\n{item['text'][:1200]}" for item in source)
         resp = client.chat.completions.create(
             model=settings.openai_chat_model,
             messages=[
@@ -142,10 +171,21 @@ def _answer_node(state: AgentState) -> AgentState:
             max_tokens=400,
         )
         answer = (resp.choices[0].message.content or NOT_FOUND_MESSAGE).strip()
+        citations = [item["citation"] for item in passages] or [item["citation"] for item in ctx[:3]]
     else:
-        answer = ctx[0]["text"][:600]
-        answer += "\n\nCitations:\n- " + ctx[0]["citation"]
-    citations = [c["citation"] for c in ctx[:3]]
+        passages = state.get("passages") or []
+        if not passages:
+            return {**state, "answer": NOT_FOUND_MESSAGE, "citations": [], "refused": True}
+        parts: list[str] = []
+        citations = []
+        for item in passages:
+            if item["text"] not in parts:
+                parts.append(item["text"])
+            if item["citation"] not in citations:
+                citations.append(item["citation"])
+        answer = "\n\n".join(parts)
+        if citations:
+            answer += "\n\nCitations:\n" + "\n".join(f"- {citation}" for citation in citations)
     return {**state, "answer": answer, "citations": citations, "refused": False}
 
 

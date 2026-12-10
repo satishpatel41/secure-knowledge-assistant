@@ -8,6 +8,7 @@ from ska.auth import allowed_teams
 from ska.constants import NOT_FOUND_MESSAGE
 from ska.embeddings import TfidfEmbedder, build_embedder
 from ska.ingestion import SectionChunk
+from ska.lexical import content_terms, coverage, term_in
 from ska.store import KnowledgeStore, get_store
 
 
@@ -26,30 +27,39 @@ def _embed_query(query: str, store: KnowledgeStore) -> np.ndarray:
 
 
 def _keyword_score(query: str, chunk: SectionChunk) -> float:
-    q = query.lower().split()
-    blob = f"{chunk.title} {chunk.section_title} {chunk.text}".lower()
-    return sum(1 for w in q if len(w) > 2 and w in blob) / max(len(q), 1)
+    terms = content_terms(query)
+    if not terms:
+        return 0.0
+    blob = f"{chunk.title} {chunk.section_title} {chunk.text}"
+    return sum(1 for term in terms if term_in(term, blob)) / len(terms)
 
 
 RERANK_POOL = 20
 
 
 def _heading_overlap(query: str, chunk: SectionChunk) -> float:
-    terms = {w for w in query.lower().split() if len(w) > 2}
+    terms = content_terms(query)
     if not terms:
         return 0.0
     # Section headings only: a document title is shared by all its sections, so matching it
     # would boost every section equally and not help choose between them.
-    heading = chunk.heading_path.lower()
-    return sum(1 for w in terms if w in heading) / len(terms)
+    return coverage(query, chunk.heading_path)
 
 
 def rerank(query: str, hits: list[SearchHit], top_k: int) -> list[SearchHit]:
-    """Second-stage rerank: boost hits whose title/heading matches the query terms.
+    """Second-stage rerank: boost hits whose heading matches the query terms.
 
-    Lexical on purpose, so no extra model dependency is needed.
+    Lexical on purpose, so no extra model dependency is needed. A broad FAQ
+    heading with no query terms is nudged down so a specific section can win a tie.
     """
-    rescored = [SearchHit(h.chunk, h.score + 0.2 * _heading_overlap(query, h.chunk)) for h in hits]
+    rescored: list[SearchHit] = []
+    for hit in hits:
+        overlap = _heading_overlap(query, hit.chunk)
+        score = hit.score + 0.2 * overlap
+        heading = hit.chunk.heading_path.lower()
+        if "frequently asked" in heading and overlap == 0:
+            score -= 0.08
+        rescored.append(SearchHit(hit.chunk, score))
     rescored.sort(key=lambda h: h.score, reverse=True)
     return rescored[:top_k]
 

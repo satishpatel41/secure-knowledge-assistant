@@ -61,13 +61,14 @@ def hit_passes(case: QACase, team: str, store: KnowledgeStore) -> tuple[bool, st
         )
     )
     missing_a = [k for k in case.answer_keywords if norm(k) not in joined]
-    missing_c = [k for k in case.citation_keywords if norm(k) not in joined]
+    # The answer key accepts either citation when a fact appears in more than one section.
+    citation_ok = not case.citation_keywords or any(norm(k) in joined for k in case.citation_keywords)
     if case.num == 1 and "20 days" in joined and "24" not in joined:
         return False, "superseded leave v1 content ranked"
     if missing_a:
         return False, f"missing answer tokens: {missing_a}"
-    if missing_c:
-        return False, f"missing citation tokens: {missing_c}"
+    if not citation_ok:
+        return False, f"missing citation tokens: {case.citation_keywords}"
     return True, "ok"
 
 

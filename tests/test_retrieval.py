@@ -5,6 +5,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from ska.ingestion import SectionChunk  # noqa: E402
+from ska.lexical import term_in  # noqa: E402
 from ska.retrieval import SearchHit, rerank  # noqa: E402
 
 
@@ -36,6 +37,13 @@ def test_rerank_does_not_boost_on_shared_document_title():
     matching_section = SearchHit(_chunk("hours", "Office Hours and Holiday List", "Office Hours"), 0.45)
     out = rerank("office hours", [same_title_other_section, matching_section], top_k=2)
     assert out[0].chunk.section_id == "hours"
+
+
+def test_term_in_matches_word_forms():
+    assert term_in("approve", "Purchases need department head approval.")
+    assert term_in("laptops", "Laptop refresh is every 36 months.")
+    assert term_in("escalate", "It escalates to the engineering manager.")
+    assert not term_in("pets", "The office is open from 9:30 to 18:00.")
 
 
 def test_rerank_respects_top_k():
